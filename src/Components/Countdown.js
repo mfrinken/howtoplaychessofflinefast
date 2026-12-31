@@ -1,6 +1,23 @@
 import React, { useEffect, useRef, useState } from "react";
 import Timer from "./Timer";
 
+const getNow = () =>
+    typeof performance !== "undefined" && typeof performance.now === "function"
+        ? performance.now()
+        : Date.now();
+
+const toTotalMs = (minutes, seconds, milliSeconds) =>
+    (Number(minutes) || 0) * 60_000 + (Number(seconds) || 0) * 1000 + (Number(milliSeconds) || 0) * 10;
+
+const splitTime = (totalMs) => ({
+    minutes: Math.floor(totalMs / 60_000),
+    seconds: Math.floor((totalMs % 60_000) / 1000),
+    milliSeconds: Math.floor((totalMs % 1000) / 10),
+});
+
+const sameTime = (a, b) =>
+    a.minutes === b.minutes && a.seconds === b.seconds && a.milliSeconds === b.milliSeconds;
+
 function Countdown(props) {
     // props.minutes === [minutes, setMinutes], etc.
     const minutesTuple = props.minutes || [0, () => {}];
@@ -13,72 +30,106 @@ function Countdown(props) {
     const [milliSeconds, setMilliSeconds] = milliTuple;
     const [isRunning, setIsRunning] = isRunningTuple;
 
-    const initialTimeLeft = (() => {
-        const m = Number(minutes) || 0;
-        const s = Number(seconds) || 0;
-        const ms = Number(milliSeconds) || 0;
-        return m * 60_000 + s * 1000 + ms * 10;
-    })();
+    const initialParts = {
+        minutes: Number(minutes) || 0,
+        seconds: Number(seconds) || 0,
+        milliSeconds: Number(milliSeconds) || 0,
+    };
+    const initialTimeLeft = toTotalMs(initialParts.minutes, initialParts.seconds, initialParts.milliSeconds);
 
     const [timeLeft, setTimeLeft] = useState(initialTimeLeft);
-    const lastStartRef = useRef(null);
+    const timeLeftRef = useRef(initialTimeLeft);
+    const endTimeRef = useRef(null);
+    const lastSyncedRef = useRef(initialParts);
+    const prevPropsRef = useRef(initialParts);
+    const latestPropsRef = useRef(initialParts);
+    latestPropsRef.current = {
+        minutes: Number(minutes) || 0,
+        seconds: Number(seconds) || 0,
+        milliSeconds: Number(milliSeconds) || 0,
+    };
 
     const [showEndScreen, setShowEndScreen] = useState({
         show: false,
         message: "Time is up!",
     });
 
-    // If inputs change while the clock is NOT running, make sure timeLeft is being updated
+    // Sync timeLeft when parent updates inputs externally (e.g. reset) while stopped,
+    // without overwriting exact sub-centisecond remaining time after a pause.
     useEffect(() => {
-        if (!isRunning) {
-            const m = Number(minutes) || 0;
-            const s = Number(seconds) || 0;
-            const ms = Number(milliSeconds) || 0;
-            setTimeLeft(m * 60_000 + s * 1000 + ms * 10);
+        const propParts = latestPropsRef.current;
+        const propsChanged = !sameTime(propParts, prevPropsRef.current);
+        prevPropsRef.current = propParts;
+
+        if (!isRunning && propsChanged && !sameTime(propParts, lastSyncedRef.current)) {
+            const updated = toTotalMs(propParts.minutes, propParts.seconds, propParts.milliSeconds);
+            timeLeftRef.current = updated;
+            lastSyncedRef.current = propParts;
+            setTimeLeft(updated);
+            if (updated > 0) {
+                setShowEndScreen((prevScreen) =>
+                    prevScreen.show ? { ...prevScreen, show: false } : prevScreen
+                );
+            }
         }
     }, [minutes, seconds, milliSeconds, isRunning]);
 
-    // Run the clock
+    // Run the clock against a monotonic deadline so throttling/jitter cannot cause drift
     useEffect(() => {
-        let interval;
-        if (isRunning) {
-            lastStartRef.current = performance.now();
-            interval = setInterval(() => {
-                const now = performance.now();
-                const elapsed = now - lastStartRef.current;
-                lastStartRef.current = now;
-
-                setTimeLeft((prev) => {
-                    const updated = Math.max(prev - elapsed, 0);
-
-                    // update the parent minute/second/milli states so the Timer inputs show the derived values
-                    const mins = Math.floor(updated / 60000);
-                    const secs = Math.floor((updated % 60000) / 1000);
-                    const millis = Math.floor((updated % 1000) / 10);
-
-                    setMinutes(mins);
-                    setSeconds(secs);
-                    setMilliSeconds(millis);
-
-                    if (updated === 0) {
-                        setIsRunning(false);
-                        setShowEndScreen({ show: true, message: "Time is up!" });
-                    }
-                    return updated;
-                });
-            }, 10);
+        if (!isRunning) {
+            return undefined;
         }
-        return () => clearInterval(interval);
-    }, [isRunning, setMinutes, setSeconds, setMilliSeconds, setIsRunning]);
 
-    function resetTimer() {
-        setIsRunning(false);
-        setTimeLeft(0);
-        setMinutes(0);
-        setSeconds(0);
-        setMilliSeconds(0);
-        setShowEndScreen({ show: false, message: "Time is up!" });
-    }
+        const syncParentTime = (parts) => {
+            const prev = lastSyncedRef.current;
+            if (prev.minutes !== parts.minutes) setMinutes(parts.minutes);
+            if (prev.seconds !== parts.seconds) setSeconds(parts.seconds);
+            if (prev.milliSeconds !== parts.milliSeconds) setMilliSeconds(parts.milliSeconds);
+            lastSyncedRef.current = parts;
+        };
+
+        setShowEndScreen((prevScreen) =>
+            prevScreen.show ? { ...prevScreen, show: false } : prevScreen
+        );
+        endTimeRef.current = getNow() + timeLeftRef.current;
+
+        const interval = setInterval(() => {
+            if (endTimeRef.current === null) {
+                return;
+            }
+
+            const updated = Math.max(endTimeRef.current - getNow(), 0);
+            timeLeftRef.current = updated;
+            setTimeLeft(updated);
+            syncParentTime(splitTime(updated));
+
+            if (updated === 0) {
+                clearInterval(interval);
+                endTimeRef.current = null;
+                setIsRunning(false);
+                setShowEndScreen({ show: true, message: "Time is up!" });
+            }
+        }, 10);
+
+        return () => {
+            clearInterval(interval);
+            if (endTimeRef.current === null) {
+                return;
+            }
+
+            const remaining = Math.max(endTimeRef.current - getNow(), 0);
+            endTimeRef.current = null;
+
+            // Only flush remaining time on pause/turn-switch; skip if parent already changed props (e.g. reset)
+            const parentChangedExternally = !sameTime(latestPropsRef.current, prevPropsRef.current);
+
+            if (!parentChangedExternally) {
+                timeLeftRef.current = remaining;
+                setTimeLeft(remaining);
+                syncParentTime(splitTime(remaining));
+            }
+        };
+    }, [isRunning, setMinutes, setSeconds, setMilliSeconds, setIsRunning]);
 
     // sanitize helper
     const sanitizeNumber = (raw) => {
@@ -87,24 +138,40 @@ function Countdown(props) {
         return s === "" ? 0 : parseInt(s, 10);
     };
 
+    const applyManualEdit = (nextMinutes, nextSeconds) => {
+        const nextMilli = latestPropsRef.current.milliSeconds;
+        const updated = toTotalMs(nextMinutes, nextSeconds, nextMilli);
+        timeLeftRef.current = updated;
+        lastSyncedRef.current = {
+            minutes: nextMinutes,
+            seconds: nextSeconds,
+            milliSeconds: nextMilli,
+        };
+        if (isRunning && endTimeRef.current !== null) {
+            endTimeRef.current = getNow() + updated;
+        }
+        setTimeLeft(updated);
+        setShowEndScreen((prevScreen) =>
+            prevScreen.show ? { ...prevScreen, show: false } : prevScreen
+        );
+    };
+
     // Handlers update both the parent states and the internal timeLeft (so the clock reflects edits immediately)
     const changeSeconds = (e) => {
         const val = sanitizeNumber(e.target.value);
         const sanitized = Math.min(59, Math.max(0, val));
+        applyManualEdit(latestPropsRef.current.minutes, sanitized);
         setSeconds(sanitized);
-        setTimeLeft((_) => (Number(minutes) || 0) * 60000 + sanitized * 1000 + (Number(milliSeconds) || 0) * 10);
     };
 
     const changeMinutes = (e) => {
         const val = sanitizeNumber(e.target.value);
         const sanitized = Math.max(0, val);
+        applyManualEdit(sanitized, latestPropsRef.current.seconds);
         setMinutes(sanitized);
-        setTimeLeft((_) => sanitized * 60000 + (Number(seconds) || 0) * 1000 + (Number(milliSeconds) || 0) * 10);
     };
 
-    const displayMinutes = Math.floor(timeLeft / 60000);
-    const displaySeconds = Math.floor((timeLeft % 60000) / 1000);
-    const displayMilli = Math.floor((timeLeft % 1000) / 10);
+    const { minutes: displayMinutes, seconds: displaySeconds, milliSeconds: displayMilli } = splitTime(timeLeft);
 
     return (
         <div>

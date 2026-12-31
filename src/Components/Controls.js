@@ -81,23 +81,23 @@ function Controls(props) {
     }
 
     useEffect(() => {
-        window.addEventListener("keydown", toggleTimer)
-    }, [])
-
-    const toggleTimer = (event) => {
-        if (event.keyCode === 32 && isPaused.current === false) {
-
-            if (currentPlayer.current) {
-                setIsRunningWhite(false);
-                setIsRunningBlack(true);
-                currentPlayer.current = false;
-            } else {
-                setIsRunningWhite(true);
-                setIsRunningBlack(false);
-                currentPlayer.current = true;
+        const toggleTimer = (event) => {
+            if (event.keyCode === 32 && isPaused.current === false) {
+                if (currentPlayer.current) {
+                    setIsRunningWhite(false);
+                    setIsRunningBlack(true);
+                    currentPlayer.current = false;
+                } else {
+                    setIsRunningWhite(true);
+                    setIsRunningBlack(false);
+                    currentPlayer.current = true;
+                }
             }
-        }
-    };
+        };
+
+        window.addEventListener("keydown", toggleTimer);
+        return () => window.removeEventListener("keydown", toggleTimer);
+    }, [setIsRunningBlack, setIsRunningWhite]);
 
     return (<div className="buttons">
 
