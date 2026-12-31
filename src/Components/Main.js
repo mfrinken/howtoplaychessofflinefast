@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import Countdown from "./Countdown";
 import Controls from "./Controls";
+import HelpInfo from "./HelpInfo";
 import VersionText from "./VersionText";
 
 
@@ -19,6 +20,7 @@ function Main() {
 
     return (
         <div className="wrapper">
+            <HelpInfo/>
             <div className="timers">
                 <div className="blackSide">
                     <Countdown isRunning={isRunningBlack}

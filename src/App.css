@@ -200,6 +200,66 @@ body, html {
   bottom: 5px;
 }
 
+.help-info {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  text-align: left;
+}
+
+.help-info-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(34, 34, 34, 0.75);
+  color: #f8f9fa;
+  font-size: 1.25rem;
+  cursor: pointer;
+  opacity: 0.75;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.help-info-button:hover,
+.help-info-button:focus-visible {
+  opacity: 1;
+  background: #222;
+  outline: 2px solid #f8f9fa;
+  outline-offset: 2px;
+}
+
+.help-info-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(300px, calc(100vw - 24px));
+  padding: 0.875rem 1rem;
+  border-radius: 5px;
+  background: #222;
+  color: #f8f9fa;
+  box-shadow: 5px 4px 6px rgba(0, 0, 0, 0.4);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.help-info-title {
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.help-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
 .license {
   padding-top: 50px;
   height: 100%;
