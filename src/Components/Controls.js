@@ -103,8 +103,6 @@ function Controls(props) {
 
         {/* {showEndScreen.show && <h1 className="title">{showEndScreen.message}</h1>} */}
 
-        <br/>
-
         {(!isRunningWhite && !isRunningBlack) && (<button className="btn btn-accept btn-lg" onClick={startTimer}>
             <BsFillPlayFill/>
         </button>)}

@@ -3,8 +3,7 @@ import {BsStopwatch} from "react-icons/bs";
 import styled from "styled-components";
 
 const TimerWrapper = styled.div`
-  margin-top: 30vh;
-  width: 600px;
+  width: min(600px, 90%);
   margin-left: auto;
   margin-right: auto;
   background-color: #222;
@@ -13,12 +12,13 @@ const TimerWrapper = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: clamp(0.35rem, 1.2vw, 1rem);
   box-shadow: 5px 4px 6px rgba(0, 0, 0, 0.4);
-  padding: 1rem 0;
+  padding: 1rem clamp(0.5rem, 1.5vw, 1.25rem);
 
   .stop-watch {
-    font-size: 6rem;
-    margin-right: 1rem;
+    font-size: clamp(2.5rem, 6vw, 6rem);
+    flex-shrink: 0;
   }
 
   label {
@@ -26,20 +26,34 @@ const TimerWrapper = styled.div`
   }
 
   input {
-    width: 100px;
-    margin-right: 1rem;
+    width: clamp(56px, 8vw, 100px);
     color: #282C34;
     outline: none;
     border: none;
-    font-size: 4.5rem;
+    font-size: clamp(2rem, 4.5vw, 4.5rem);
     font-weight: 600;
     text-align: center;
-    padding: 0rem 0.5rem;
+    padding: 0 clamp(0.2rem, 0.5vw, 0.5rem);
     border-radius: 5px;
   }
 
   input:hover {
     background-color: #928f8f ;
+  }
+
+  @media (max-width: 768px) {
+    padding: 0.75rem 1rem;
+    gap: clamp(0.4rem, 2.5vw, 1rem);
+
+    .stop-watch {
+      font-size: clamp(2.5rem, 11vw, 5.5rem);
+    }
+
+    input {
+      width: clamp(56px, 16vw, 100px);
+      font-size: clamp(2rem, 8.5vw, 4.25rem);
+      padding: 0 clamp(0.2rem, 1vw, 0.5rem);
+    }
   }
 `;
 
